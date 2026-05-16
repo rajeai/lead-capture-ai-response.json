@@ -1,0 +1,371 @@
+{
+  "name": "AT -3:Lead Capture + AI Smart Response & Lead Scoring (n8n)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1B3p8B1lS7KHZQQz-Zj9iKr54-RbaAdTr7HjMVBxfs4I",
+          "mode": "list",
+          "cachedResultName": "AT 3: Lead Capture + AI Smart Response & Lead Scoring (n8n) (Responses)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1B3p8B1lS7KHZQQz-Zj9iKr54-RbaAdTr7HjMVBxfs4I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1144504204,
+          "mode": "list",
+          "cachedResultName": "Form Responses 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1B3p8B1lS7KHZQQz-Zj9iKr54-RbaAdTr7HjMVBxfs4I/edit#gid=1144504204"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        -64
+      ],
+      "id": "42ab4c7e-c7de-4006-b6e5-16f48a0ff1f4",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "xUZGJBjpitrlXgVo",
+          "name": "Google Sheets Trigger OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nreturn [$input.all().slice(-1)[0]];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        -64
+      ],
+      "id": "b81e294d-32b4-4a53-9015-1668e8b959b5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a sales assistant.\n\nYour job is to:\n1. Write a personalized email response to the lead\n2. Classify the lead into Hot, Warm, or Cold\n\nLead classification rules:\n- Hot: High budget + urgent timeline\n- Warm: Medium budget or moderate timeline\n- Cold: Low budget or just exploring\n\nUser Details:\nName: {{$json[\"Name\"]}}\nService: {{ $json['  Service Required  '] }}\nBudget: {{ $json['  Budget  '] }}\nTimeline: {{ $json['  Timeline  '] }}\nDetails: {{ $json['  Project Details  '] }}\n\nIMPORTANT:\n- Return ONLY valid JSON\n- Do NOT add extra text\n- Do NOT add explanations\n\nSTRICT OUTPUT FORMAT:\n\n{\n  \"email_text\": \"your email here\",\n  \"lead_category\": \"Hot/Warm/Cold\"\n}\n\nSignature (use exactly this, do not change):\n\nBest regards,\nRaje\nAI Automation Consultant\n+91-XXXXXXXXXX",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        32,
+        -64
+      ],
+      "id": "a2172408-ed9a-4c42-8deb-824ce5bc63f6",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        16,
+        192
+      ],
+      "id": "b331aba8-5131-4136-918f-36c4b1c1e77d",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.output;\n\n// Fix: convert string → JSON safely\nlet cleaned = raw\n  .replace(/^```json/, '')\n  .replace(/```$/, '')\n  .trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  throw new Error(\"AI did not return valid JSON\");\n}\n\nreturn [\n  {\n    json: {\n      email_text: parsed.email_text,\n      lead_category: parsed.lead_category\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        -64
+      ],
+      "id": "38e47b6c-41d4-4acb-ba81-bf0d4de54c0e",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{$node[\"Code in JavaScript\"].json[\"Email\"]}}",
+        "subject": "AI Automation - Response",
+        "emailType": "text",
+        "message": "={{$json.email_text}}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        -64
+      ],
+      "id": "99cafb74-201a-44f0-aa6b-190e072fb1ee",
+      "name": "Send a message",
+      "webhookId": "5ac92a59-d243-4914-8575-3747629d6b9e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CCpSUxCVEUefDYHo",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1B3p8B1lS7KHZQQz-Zj9iKr54-RbaAdTr7HjMVBxfs4I",
+          "mode": "list",
+          "cachedResultName": "AT 3: Lead Capture + AI Smart Response & Lead Scoring (n8n) (Responses)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1B3p8B1lS7KHZQQz-Zj9iKr54-RbaAdTr7HjMVBxfs4I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1144504204,
+          "mode": "list",
+          "cachedResultName": "Form Responses 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1B3p8B1lS7KHZQQz-Zj9iKr54-RbaAdTr7HjMVBxfs4I/edit#gid=1144504204"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Email": "={{ $('Code in JavaScript').item.json.Email }}",
+            "Lead Category": "={{ $('Code in JavaScript1').item.json.lead_category }}"
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "  Phone Number  ",
+              "displayName": "  Phone Number  ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "  Service Required  ",
+              "displayName": "  Service Required  ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "  Budget  ",
+              "displayName": "  Budget  ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "  Timeline  ",
+              "displayName": "  Timeline  ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "  Project Details  ",
+              "displayName": "  Project Details  ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Lead Category",
+              "displayName": "Lead Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        -64
+      ],
+      "id": "e1085f4a-945c-4e16-a8a7-dbbd2bec722f",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "E7JOibYE7Erd58q2",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "62e3e64a-fee4-4a7c-85bc-e89031a1569a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a3758e84335a2da3493a4f52f4db92edf1902a29c876846c8d7be868e93b839c"
+  },
+  "id": "l54yF2zf6tyb4l7F",
+  "tags": []
+}
